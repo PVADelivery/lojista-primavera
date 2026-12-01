@@ -1,5 +1,13 @@
-import { Capacitor } from "@capacitor/core";
-import { StatusBar, Style } from "@capacitor/status-bar";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+enum Style { Dark = "DARK", Light = "LIGHT" }
+interface StatusBarPlugin {
+  show(): Promise<void>;
+  setOverlaysWebView(o: { overlay: boolean }): Promise<void>;
+  setStyle(o: { style: Style }): Promise<void>;
+  setBackgroundColor(o: { color: string }): Promise<void>;
+}
+const StatusBar = registerPlugin<StatusBarPlugin>("StatusBar");
 
 export async function applyStatusBarTheme(isDark: boolean) {
   const themeColor = isDark ? "#000000" : "#ffffff";
