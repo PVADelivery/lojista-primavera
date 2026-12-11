@@ -2508,4 +2508,19 @@ Este documento registra os bugs encontrados no sistema, suas causas raízes e as
   2. Em `entrega-primavera/src/hooks/useDriverNotifications.ts`, bloquear o disparo imediato de som/notificação enquanto `!isDeliveryEligibleForDriver(...)`, agendando um timer exato de `(120 - elapsed) * 1000 + 500` ms para reconsultar o banco ao final dos 2 minutos e somente liberar/tocar caso o Admin ainda não tenha direcionado a entrega para ninguém.
   3. Cancelar o timer agendado automaticamente via Realtime `UPDATE` se o Admin atribuir a entrega a outro motorista ou alterar o status antes dos 2 minutos, e passar `user?.id` no `MT24NewDeliveryPopup.tsx`.
 
+---
+
+### 201. Pagamento Duplicado de Motoboys e Fluxo Confuso de Baixas no Financeiro (`/admin/reports`)
+* **Sintoma**: A administradora relatava que o fluxo para marcar pagamentos de motoboys estava muito confuso (duas listas repetidas na mesma página + modal com dropdown que permitia trocar de entregador) e, ao voltar e registrar novamente por engano, o sistema acabava lançando pagamento duplicado para o mesmo motoboy.
+* **Causas Raízes**:
+  1. **Bug de Fuso Horário (`toISOString().split("T")[0]`)**: O campo `payDate` usava data UTC em vez da data local (`toLocalDateStr`), fazendo pagamentos registrados após as 20h (UTC-4) caírem no dia seguinte e ficarem fora do filtro de período atual.
+  2. **Ausência de Verificação ao Vivo no Banco**: `handleConfirmPayDriver` checava apenas o estado local do modal, sem consultar `platform_cash_flow` ao vivo antes de inserir, permitindo duplicação por reenvio, troca de aba ou estado desatualizado.
+  3. **Corte de 1.000 linhas em `fetchCashFlow`**: A consulta de `platform_cash_flow` não tinha paginação, podendo omitir baixas quando o fluxo de caixa cresce.
+  4. **Interface Redundante e Confusa**: A página exibia duas listas idênticas de motoboys na mesma aba e um dropdown livre dentro do modal de pagamento.
+* **Solução Padrão**:
+  1. Criar aba dedicada e simplificada **Pagamento Motoboys** em `painel-primavera/src/routes/admin/reports.tsx` com abas claras `Falta Pagar`, `Já Pagos` e `Todos`, cards de resumo, indicação do último pagamento realizado e botão único `Marcar como Pago`.
+  2. Remover a lista duplicada em `Cobranças Plataforma & Saldos Devidos` (substituindo por resumo com atalho para a aba `Pagamento Motoboys`) e travar o modal de confirmação no motoboy clicado (removendo o dropdown de troca).
+  3. Implementar **trava ao vivo no banco** em `handleConfirmPayDriver` consultando `platform_cash_flow` antes do `INSERT` (bloqueando duplicidade de mesmo valor nos últimos 10 min ou saldo já quitado no período), paginar `fetchCashFlow()` e usar `toLocalDateStr(new Date())` na data de pagamento.
+
+
 
